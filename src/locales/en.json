@@ -1,0 +1,188 @@
+{
+  "common": {
+    "guildOnly": "This command can only be used inside a Discord server.",
+    "unknownError": "An unexpected error occurred: {{message}}",
+    "unauthorized": "You do not have permission to use this command.",
+    "unauthorizedAdmin": "Administrator or server owner permission is required for this action.",
+    "backupNotFound": "Backup with ID `{{backupId}}` was not found.",
+    "operationCancelled": "Operation cancelled.",
+    "confirmationTimeout": "Operation cancelled because the confirmation timed out.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "notAvailable": "Not available",
+    "backupId": "Backup ID",
+    "server": "Server",
+    "status": "Status",
+    "date": "Date",
+    "size": "Size",
+    "duration": "Duration",
+    "type": "Type",
+    "categories": "Categories",
+    "createdBy": "Created By",
+    "warnings": "Warnings",
+    "errors": "Errors",
+    "success": "Success",
+    "failed": "Failed",
+    "partial": "Partial",
+    "completed": "Completed",
+    "inProgress": "In Progress",
+    "pending": "Pending",
+    "skipped": "Skipped",
+    "deleted": "Deleted"
+  },
+  "types": {
+    "full": "Full Backup",
+    "structure": "Structure Backup",
+    "custom": "Custom Backup"
+  },
+  "restoreModes": {
+    "merge": "Merge Restore",
+    "full": "Full Restore",
+    "selective": "Selective Restore"
+  },
+  "categories": {
+    "server": "Server Settings",
+    "roles": "Roles",
+    "channels": "Channels & Categories",
+    "permissions": "Channel Permissions",
+    "emojis": "Emojis",
+    "stickers": "Stickers",
+    "messages": "Messages",
+    "threads": "Threads",
+    "assets": "Assets"
+  },
+  "apiLimitations": {
+    "messageIds": "Original message IDs cannot be preserved due to Discord API limitations.",
+    "messageAuthor": "Messages are re-sent by the bot with author attribution rather than as the original user.",
+    "messageTimestamp": "Original message timestamps cannot be backdated on Discord.",
+    "inaccessibleChannels": "Channels and threads the bot cannot access cannot be backed up.",
+    "managedRoles": "Roles managed by bots/integrations cannot be recreated as regular roles.",
+    "higherRoles": "Roles positioned above the bot's highest role cannot be edited or reordered.",
+    "serverVanity": "Vanity URLs, boost tiers, and certain server features cannot be modified via Discord API.",
+    "webhooksIntegrations": "Webhook tokens and third-party integration secrets are not backed up for security."
+  },
+  "commands": {
+    "backup": {
+      "description": "Server backup and restore operations"
+    },
+    "create": {
+      "description": "Create a new server backup",
+      "optName": "Custom name for the backup",
+      "optType": "Backup type",
+      "optCategories": "Categories for custom type (server,roles,channels,permissions,emojis,stickers,messages...)",
+      "optMessageLimit": "Maximum messages to back up per channel",
+      "progressTitle": "Backup In Progress",
+      "progressDesc": "Creating backup for `{{guildName}}`...",
+      "successTitle": "Backup Completed",
+      "partialTitle": "Backup Partially Completed",
+      "failedTitle": "Backup Failed",
+      "invalidCategories": "Invalid category selection: `{{invalid}}`. Valid categories: {{valid}}",
+      "alreadyRunning": "A backup is already running for this server."
+    },
+    "list": {
+      "description": "List backups for this server",
+      "title": "Server Backups",
+      "empty": "No backups have been created for this server yet.",
+      "total": "Showing {{count}} backups in total."
+    },
+    "info": {
+      "description": "Show detailed information about a backup",
+      "optBackupId": "Backup ID to inspect",
+      "title": "Backup Details",
+      "checksum": "Manifest SHA-256",
+      "automatic": "Automatic Backup",
+      "integrity": "Integrity Check",
+      "integrityValid": "Valid",
+      "integrityInvalid": "Issues found ({{count}} errors)",
+      "limitations": "API Limitations"
+    },
+    "restore": {
+      "description": "Restore a backup to this server",
+      "optBackupId": "Backup ID to restore",
+      "optMode": "Restore mode",
+      "optCategories": "Comma-separated categories for selective mode",
+      "optIncludeMessages": "Re-send backed up messages via the bot?",
+      "confirmTitle": "Restore Confirmation Required",
+      "confirmDesc": "You are about to restore backup `{{backupId}}` in **{{mode}}** mode.\nSelected categories: {{categories}}",
+      "confirmFullWarning": "WARNING: **Full** mode may delete or modify existing server items! This action cannot be undone.",
+      "progressTitle": "Restore In Progress",
+      "progressDesc": "Applying backup `{{backupId}}` to this server...",
+      "successTitle": "Restore Completed",
+      "partialTitle": "Restore Partially Completed",
+      "failedTitle": "Restore Failed",
+      "validationFailed": "Restore aborted because backup validation failed: {{error}}",
+      "statsLine": "Succeeded: {{succeeded}} | Skipped: {{skipped}} | Failed: {{failed}}"
+    },
+    "delete": {
+      "description": "Permanently delete a backup",
+      "optBackupId": "Backup ID to delete",
+      "confirmTitle": "Delete Backup Confirmation",
+      "confirmDesc": "Are you sure you want to permanently delete backup `{{backupId}}` (`{{name}}`)?",
+      "successTitle": "Backup Deleted",
+      "successDesc": "Backup `{{backupId}}` and its files have been deleted."
+    },
+    "export": {
+      "description": "Export a backup as a secure ZIP archive",
+      "optBackupId": "Backup ID to export",
+      "successTitle": "Backup Exported",
+      "successDesc": "Backup `{{backupId}}` exported as ZIP archive: `{{fileName}}` ({{size}})",
+      "tooLarge": "The ZIP archive exceeded Discord's attachment limit and was saved locally: `{{path}}`"
+    },
+    "import": {
+      "description": "Import a validated ZIP backup archive",
+      "optFile": "ZIP backup archive to import",
+      "optName": "Custom name for the imported backup",
+      "invalidFile": "Please attach a valid `.zip` file.",
+      "successTitle": "Backup Imported",
+      "successDesc": "The ZIP backup passed security checks and was saved as `{{backupId}}`.",
+      "failed": "Failed to import backup: {{error}}"
+    },
+    "compare": {
+      "description": "Compare two backups",
+      "optLeft": "First (older) backup ID",
+      "optRight": "Second (newer) backup ID",
+      "title": "Backup Comparison Report",
+      "summary": "Added: **{{added}}** | Removed: **{{removed}}** | Modified: **{{modified}}**",
+      "noDifferences": "No differences were found across the compared categories."
+    },
+    "settings": {
+      "description": "Manage server backup settings and automatic backups",
+      "optLanguage": "Bot language (tr / en)",
+      "optMessageLimit": "Default message limit per channel (1-5000)",
+      "optAutoEnabled": "Enable automatic backups?",
+      "optFrequency": "Automatic backup frequency",
+      "optIntervalMinutes": "Interval in minutes for custom frequency (min 15)",
+      "optMaxAutoBackups": "Maximum automatic backups to keep (1-50)",
+      "optNotificationChannel": "Notification channel for automatic backup alerts",
+      "title": "Server Backup Settings",
+      "updatedTitle": "Settings Updated",
+      "languageLabel": "Language",
+      "messageLimitLabel": "Message Limit (Per Channel)",
+      "autoBackupLabel": "Automatic Backup",
+      "frequencyLabel": "Frequency",
+      "maxBackupsLabel": "Max Auto Backups",
+      "notifyChannelLabel": "Notification Channel",
+      "nextRunLabel": "Next Run",
+      "invalidInterval": "Custom schedule interval must be at least 15 minutes."
+    },
+    "help": {
+      "description": "Display all backup commands and usage instructions",
+      "title": "Discord Backup Bot — Help",
+      "intro": "Available `/backup` subcommands are listed below. All operations are securely handled via slash commands.",
+      "commandsField": "Commands",
+      "securityField": "Security & Permissions",
+      "securityValue": "Creating, restoring, and deleting backups require Administrator/Server Owner permission. Full Restore and Delete require two-step confirmation.",
+      "limitationsField": "Important Discord API Notes"
+    }
+  },
+  "scheduler": {
+    "autoBackupName": "Automatic Backup ({{frequency}})",
+    "failureNotifyTitle": "Automatic Backup Failed",
+    "failureNotifyDesc": "Scheduled automatic backup failed for `{{guildName}}`:\n`{{error}}`"
+  }
+}

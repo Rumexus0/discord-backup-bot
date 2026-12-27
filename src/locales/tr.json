@@ -1,0 +1,188 @@
+{
+  "common": {
+    "guildOnly": "Bu komut sadece bir Discord sunucusunda kullanılabilir.",
+    "unknownError": "Beklenmeyen bir hata oluştu: {{message}}",
+    "unauthorized": "Bu komutu kullanma yetkiniz bulunmuyor.",
+    "unauthorizedAdmin": "Bu işlem için Yönetici (Administrator) veya sunucu sahibi yetkisi gereklidir.",
+    "backupNotFound": "`{{backupId}}` ID'li yedek bulunamadı.",
+    "operationCancelled": "İşlem iptal edildi.",
+    "confirmationTimeout": "Onay süresi dolduğu için işlem iptal edildi.",
+    "confirm": "Onayla",
+    "cancel": "İptal",
+    "yes": "Evet",
+    "no": "Hayır",
+    "none": "Yok",
+    "enabled": "Etkin",
+    "disabled": "Devre Dışı",
+    "notAvailable": "Mevcut değil",
+    "backupId": "Yedek ID",
+    "server": "Sunucu",
+    "status": "Durum",
+    "date": "Tarih",
+    "size": "Boyut",
+    "duration": "Süre",
+    "type": "Tür",
+    "categories": "Kategoriler",
+    "createdBy": "Oluşturan",
+    "warnings": "Uyarılar",
+    "errors": "Hatalar",
+    "success": "Başarılı",
+    "failed": "Başarısız",
+    "partial": "Kısmi",
+    "completed": "Tamamlandı",
+    "inProgress": "Devam Ediyor",
+    "pending": "Bekliyor",
+    "skipped": "Atlandı",
+    "deleted": "Silindi"
+  },
+  "types": {
+    "full": "Tam Yedek (Full)",
+    "structure": "Yapı Yedeği (Structure)",
+    "custom": "Özel Yedek (Custom)"
+  },
+  "restoreModes": {
+    "merge": "Birleştir (Merge)",
+    "full": "Tam Geri Yükle (Full)",
+    "selective": "Seçici Geri Yükle (Selective)"
+  },
+  "categories": {
+    "server": "Sunucu Ayarları",
+    "roles": "Roller",
+    "channels": "Kanallar ve Kategoriler",
+    "permissions": "Kanal İzinleri",
+    "emojis": "Emojiler",
+    "stickers": "Stickerlar",
+    "messages": "Mesajlar",
+    "threads": "Thread'ler",
+    "assets": "Görseller"
+  },
+  "apiLimitations": {
+    "messageIds": "Discord API nedeniyle orijinal mesaj ID'leri korunamaz.",
+    "messageAuthor": "Mesajlar orijinal kullanıcı adına değil, bot tarafından yazar bilgisi belirtilerek yeniden gönderilir.",
+    "messageTimestamp": "Mesajların orijinal gönderim tarihleri geçmişe dönük oluşturulamaz.",
+    "inaccessibleChannels": "Botun erişim izni olmayan kanallar ve thread'ler yedeklenemez.",
+    "managedRoles": "Entegrasyon/bot tarafından yönetilen roller normal rol olarak yeniden oluşturulamaz.",
+    "higherRoles": "Botun kendi en yüksek rolünün üzerindeki roller düzenlenemez veya sıralanamaz.",
+    "serverVanity": "Özel davet URL'si (vanity URL), boost seviyesi ve bazı sunucu özellikleri Discord API tarafından değiştirilemez.",
+    "webhooksIntegrations": "Webhook tokenleri ve üçüncü taraf entegrasyon sırları güvenlik nedeniyle yedeklenmez."
+  },
+  "commands": {
+    "backup": {
+      "description": "Sunucu yedekleme ve geri yükleme işlemleri"
+    },
+    "create": {
+      "description": "Yeni bir sunucu yedeği oluşturur",
+      "optName": "Yedek için özel ad",
+      "optType": "Yedekleme türü",
+      "optCategories": "Custom tür için kategoriler (server,roles,channels,permissions,emojis,stickers,messages...)",
+      "optMessageLimit": "Kanal başına yedeklenecek maksimum mesaj sayısı",
+      "progressTitle": "Yedekleme İşlemi Devam Ediyor",
+      "progressDesc": "`{{guildName}}` sunucusu için yedek oluşturuluyor...",
+      "successTitle": "Yedekleme Tamamlandı",
+      "partialTitle": "Yedekleme Kısmen Tamamlandı",
+      "failedTitle": "Yedekleme Başarısız",
+      "invalidCategories": "Geçersiz kategori seçimi: `{{invalid}}`. Geçerli kategoriler: {{valid}}",
+      "alreadyRunning": "Bu sunucu için zaten devam eden bir yedekleme işlemi var."
+    },
+    "list": {
+      "description": "Bu sunucunun yedeklerini listeler",
+      "title": "Sunucu Yedekleri",
+      "empty": "Bu sunucu için henüz oluşturulmuş bir yedek bulunmuyor.",
+      "total": "Toplam {{count}} yedek gösteriliyor."
+    },
+    "info": {
+      "description": "Seçilen yedeğin ayrıntılı bilgilerini gösterir",
+      "optBackupId": "Bilgisi görüntülenecek yedek ID",
+      "title": "Yedek Ayrıntıları",
+      "checksum": "Manifest SHA-256",
+      "automatic": "Otomatik Yedek",
+      "integrity": "Bütünlük Kontrolü",
+      "integrityValid": "Geçerli",
+      "integrityInvalid": "Sorunlu ({{count}} hata)",
+      "limitations": "API Kısıtlamaları"
+    },
+    "restore": {
+      "description": "Seçilen yedeği sunucuya geri yükler",
+      "optBackupId": "Geri yüklenecek yedek ID",
+      "optMode": "Geri yükleme modu",
+      "optCategories": "Selective mod için virgülle ayrılmış kategoriler",
+      "optIncludeMessages": "Mesajlar bot tarafından yeniden gönderilsin mi?",
+      "confirmTitle": "Geri Yükleme Onayı Gerekli",
+      "confirmDesc": "`{{backupId}}` yedeğini **{{mode}}** modunda geri yüklemek üzeresiniz.\nSeçilen kategoriler: {{categories}}",
+      "confirmFullWarning": "UYARI: **Full** mod mevcut sunucu yapısında silme/değişiklik yapabilir! Bu işlem geri alınamaz.",
+      "progressTitle": "Geri Yükleme Devam Ediyor",
+      "progressDesc": "`{{backupId}}` yedeği sunucuya uygulanıyor...",
+      "successTitle": "Geri Yükleme Tamamlandı",
+      "partialTitle": "Geri Yükleme Kısmen Tamamlandı",
+      "failedTitle": "Geri Yükleme Başarısız",
+      "validationFailed": "Yedek doğrulama başarısız olduğu için geri yükleme iptal edildi: {{error}}",
+      "statsLine": "Başarılı: {{succeeded}} | Atlanan: {{skipped}} | Başarısız: {{failed}}"
+    },
+    "delete": {
+      "description": "Seçilen yedeği kalıcı olarak siler",
+      "optBackupId": "Silinecek yedek ID",
+      "confirmTitle": "Yedek Silme Onayı",
+      "confirmDesc": "`{{backupId}}` (`{{name}}`) yedeğini kalıcı olarak silmek istediğinize emin misiniz?",
+      "successTitle": "Yedek Silindi",
+      "successDesc": "`{{backupId}}` yedeği ve ilişkili dosyalar başarıyla silindi."
+    },
+    "export": {
+      "description": "Seçilen yedeği güvenli ZIP arşivi olarak dışa aktarır",
+      "optBackupId": "Dışa aktarılacak yedek ID",
+      "successTitle": "Yedek Dışa Aktarıldı",
+      "successDesc": "`{{backupId}}` yedeği ZIP arşivi olarak oluşturuldu: `{{fileName}}` ({{size}})",
+      "tooLarge": "ZIP dosyası Discord ek limitinden büyük olduğu için yerel olarak kaydedildi: `{{path}}`"
+    },
+    "import": {
+      "description": "Doğrulanmış bir ZIP yedeğini sisteme aktarır",
+      "optFile": "İçe aktarılacak ZIP yedek dosyası",
+      "optName": "İçe aktarılan yedek için özel ad",
+      "invalidFile": "Lütfen geçerli bir `.zip` dosyası yükleyin.",
+      "successTitle": "Yedek İçe Aktarıldı",
+      "successDesc": "ZIP yedeği güvenlik kontrolünden geçti ve `{{backupId}}` olarak kaydedildi.",
+      "failed": "Yedek içe aktarılamadı: {{error}}"
+    },
+    "compare": {
+      "description": "İki yedeği karşılaştırır",
+      "optLeft": "Birinci (eski) yedek ID",
+      "optRight": "İkinci (yeni) yedek ID",
+      "title": "Yedek Karşılaştırma Raporu",
+      "summary": "Eklenen: **{{added}}** | Silinen: **{{removed}}** | Değişen: **{{modified}}**",
+      "noDifferences": "İki yedek arasında karşılaştırılan kategorilerde fark bulunamadı."
+    },
+    "settings": {
+      "description": "Sunucu yedekleme ayarlarını ve otomatik yedeklemeyi yönetir",
+      "optLanguage": "Bot dili (tr / en)",
+      "optMessageLimit": "Kanal başına varsayılan mesaj limiti (1-5000)",
+      "optAutoEnabled": "Otomatik yedekleme etkin mi?",
+      "optFrequency": "Otomatik yedekleme sıklığı",
+      "optIntervalMinutes": "Özel (custom) sıklık için dakika aralığı (min 15)",
+      "optMaxAutoBackups": "Saklanacak maksimum otomatik yedek sayısı (1-50)",
+      "optNotificationChannel": "Otomatik yedek bildirim kanalı",
+      "title": "Sunucu Yedekleme Ayarları",
+      "updatedTitle": "Ayarlar Güncellendi",
+      "languageLabel": "Dil",
+      "messageLimitLabel": "Mesaj Limiti (Kanal Başına)",
+      "autoBackupLabel": "Otomatik Yedekleme",
+      "frequencyLabel": "Sıklık",
+      "maxBackupsLabel": "Maks. Otomatik Yedek",
+      "notifyChannelLabel": "Bildirim Kanalı",
+      "nextRunLabel": "Sonraki Çalışma",
+      "invalidInterval": "Özel zamanlama aralığı en az 15 dakika olmalıdır."
+    },
+    "help": {
+      "description": "Tüm yedekleme komutlarını ve kullanım bilgilerini gösterir",
+      "title": "Discord Backup Bot — Yardım",
+      "intro": "Aşağıda mevcut `/backup` alt komutları listelenmektedir. Tüm işlemler slash komutları ile güvenli şekilde yürütülür.",
+      "commandsField": "Komutlar",
+      "securityField": "Güvenlik & İzinler",
+      "securityValue": "Yedekleme oluşturma, geri yükleme ve silme işlemleri Yönetici/Sunucu Sahibi izni gerektirir. Full Restore ve Delete işlemlerinde iki aşamalı onay istenir.",
+      "limitationsField": "Önemli Discord API Notları"
+    }
+  },
+  "scheduler": {
+    "autoBackupName": "Otomatik Yedek ({{frequency}})",
+    "failureNotifyTitle": "Otomatik Yedekleme Başarısız",
+    "failureNotifyDesc": "`{{guildName}}` sunucusu için planlanan otomatik yedekleme başarısız oldu:\n`{{error}}`"
+  }
+}
