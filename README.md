@@ -11,7 +11,7 @@
 ![discord.js](https://img.shields.io/badge/discord.js-v14%20Components%20V2-5865F2?style=flat-square&logo=discord&logoColor=white)
 ![Database](https://img.shields.io/badge/Database-JSON-003B57?style=flat-square&logo=json&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-28%20Passing-2EA043?style=flat-square)
-![Visibility](https://img.shields.io/badge/Repo-Private-red?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 </div>
 
@@ -133,4 +133,6 @@ tests/                  # 9 test dosyası (28 birim ve entegrasyon testi)
 ## Güvenlik Notu
 
 - `.env` ve `storage/` dizinleri `.gitignore` ile sürüm kontrolünden hariç tutulmuştur.
+- Kendi botunuzu kurarken `npm run upload:emojis` ile emojileri kendi Discord uygulamanıza yükleyin.
 - Bot tokenini hiçbir zaman sohbete, loglara veya Git geçmişine eklemeyin.
+- Lisans: [MIT](LICENSE) · Güvenlik bildirimleri: [SECURITY.md](SECURITY.md) · Katkı rehberi: [CONTRIBUTING.md](CONTRIBUTING.md)
