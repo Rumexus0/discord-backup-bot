@@ -10,7 +10,6 @@ import {
   backupMetadataSchema,
   channelsFileSchema,
   emojisFileSchema,
-  messagesIndexSchema,
   permissionsFileSchema,
   rolesFileSchema,
   serverBackupSchema,
@@ -34,7 +33,6 @@ const CATEGORY_FILE_SCHEMAS: Record<BackupCategory, { file: string; schema: Para
   permissions: { file: 'permissions.json', schema: permissionsFileSchema },
   emojis: { file: 'emojis.json', schema: emojisFileSchema },
   stickers: { file: 'stickers.json', schema: stickersFileSchema },
-  messages: { file: 'messages/index.json', schema: messagesIndexSchema },
   threads: { file: 'threads/index.json', schema: threadsIndexSchema },
   assets: { file: 'assets/index.json', schema: assetsBackupSchema },
 };

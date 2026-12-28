@@ -2,7 +2,6 @@ import type { BackupCategory } from '../../config/constants.js';
 import { AssetsRestoreHandler } from './assets.js';
 import { ChannelsRestoreHandler } from './channels.js';
 import { EmojisRestoreHandler } from './emojis.js';
-import { MessagesRestoreHandler } from './messages.js';
 import { PermissionsRestoreHandler } from './permissions.js';
 import { RolesRestoreHandler } from './roles.js';
 import { ServerRestoreHandler } from './server.js';
@@ -39,6 +38,5 @@ export function createDefaultRestoreRegistry(): RestoreHandlerRegistry {
     .register(new EmojisRestoreHandler())
     .register(new StickersRestoreHandler())
     .register(new ThreadsRestoreHandler())
-    .register(new MessagesRestoreHandler())
     .register(new AssetsRestoreHandler());
 }

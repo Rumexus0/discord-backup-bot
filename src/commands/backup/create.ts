@@ -1,4 +1,4 @@
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import {
   BACKUP_CATEGORIES,
   EMBED_COLORS,
@@ -8,6 +8,7 @@ import {
 import { ProgressService } from '../../services/ProgressService.js';
 import { ValidationService } from '../../services/ValidationService.js';
 import { formatBytes, formatDuration } from '../../utils/helpers.js';
+import { buildNoticeCard, buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import type { CommandContext } from '../types.js';
 
 export async function handleCreate(
@@ -19,46 +20,53 @@ export async function handleCreate(
   const settings = ctx.settingsRepo.getOrDefault(guild.id);
 
   if (ctx.backupManager.isGuildLocked(guild.id)) {
-    await interaction.editReply(ctx.i18n.t(lang, 'commands.create.alreadyRunning'));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'warning',
+          ctx.i18n.t(lang, 'commands.create.progressTitle'),
+          ctx.i18n.t(lang, 'commands.create.alreadyRunning'),
+        ),
+      ),
+    );
     return;
   }
 
   const name = interaction.options.getString('name') ?? undefined;
   const type = (interaction.options.getString('type') as BackupType | null) ?? settings.defaultBackupType;
   const rawCategories = interaction.options.getString('categories');
-  const messageLimit =
-    interaction.options.getInteger('message_limit') ?? settings.messageLimitPerChannel;
 
   const { categories, invalid } = ValidationService.resolveCategories(type, rawCategories);
   if (invalid.length > 0 || categories.length === 0) {
     await interaction.editReply(
-      ctx.i18n.t(lang, 'commands.create.invalidCategories', {
-        invalid: invalid.join(', ') || 'empty',
-        valid: BACKUP_CATEGORIES.join(', '),
-      }),
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.create.progressTitle'),
+          ctx.i18n.t(lang, 'commands.create.invalidCategories', {
+            invalid: invalid.join(', ') || 'empty',
+            valid: BACKUP_CATEGORIES.join(', '),
+          }),
+        ),
+      ),
     );
     return;
   }
 
+  const renderProgress = () =>
+    buildV2Card({
+      accentColor: EMBED_COLORS.INFO,
+      title: `${EMOJI.load} ${ctx.i18n.t(lang, 'commands.create.progressTitle')}`,
+      subtitle: ctx.i18n.t(lang, 'commands.create.progressDesc', { guildName: guild.name }),
+      sections: [{ body: progress.formatForEmbed(ctx.i18n, lang) }],
+      footer: `${guild.name} • ${formatUtcNow()}`,
+    });
+
   const progress = new ProgressService(categories, async () => {
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLORS.INFO)
-      .setTitle(ctx.i18n.t(lang, 'commands.create.progressTitle'))
-      .setDescription(
-        `${ctx.i18n.t(lang, 'commands.create.progressDesc', { guildName: guild.name })}\n\n${progress.formatForEmbed(ctx.i18n, lang)}`,
-      )
-      .setTimestamp();
-    await interaction.editReply({ embeds: [embed] }).catch(() => undefined);
+    await interaction.editReply(v2Reply(renderProgress())).catch(() => undefined);
   });
 
-  const initialEmbed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.INFO)
-    .setTitle(ctx.i18n.t(lang, 'commands.create.progressTitle'))
-    .setDescription(
-      `${ctx.i18n.t(lang, 'commands.create.progressDesc', { guildName: guild.name })}\n\n${progress.formatForEmbed(ctx.i18n, lang)}`,
-    )
-    .setTimestamp();
-  await interaction.editReply({ embeds: [initialEmbed] });
+  await interaction.editReply(v2Reply(renderProgress()));
 
   const result = await ctx.backupManager.createBackup(
     guild,
@@ -68,41 +76,34 @@ export async function handleCreate(
       categories,
       createdBy: interaction.user.id,
       language: lang,
-      messageOptions: { limitPerChannel: messageLimit },
     },
     progress,
   );
 
   const meta = result.metadata;
   const isPartial = meta.status === 'partial';
-  const embed = new EmbedBuilder()
-    .setColor(isPartial ? EMBED_COLORS.WARNING : EMBED_COLORS.SUCCESS)
-    .setTitle(
-      ctx.i18n.t(
-        lang,
-        isPartial ? 'commands.create.partialTitle' : 'commands.create.successTitle',
-      ),
-    )
-    .addFields(
-      { name: ctx.i18n.t(lang, 'common.backupId'), value: `\`${meta.backupId}\``, inline: true },
-      { name: ctx.i18n.t(lang, 'common.server'), value: guild.name, inline: true },
-      { name: ctx.i18n.t(lang, 'common.status'), value: ctx.i18n.t(lang, `common.${meta.status === 'partial' ? 'partial' : 'completed'}`), inline: true },
-      { name: ctx.i18n.t(lang, 'common.type'), value: ctx.i18n.t(lang, `types.${meta.type}`), inline: true },
-      { name: ctx.i18n.t(lang, 'common.size'), value: formatBytes(result.manifest.totalSizeBytes), inline: true },
-      { name: ctx.i18n.t(lang, 'common.duration'), value: formatDuration(meta.durationMs), inline: true },
-      {
-        name: ctx.i18n.t(lang, 'common.categories'),
-        value: meta.categories.map((c) => ctx.i18n.t(lang, `categories.${c}`)).join(', '),
-      },
-    )
-    .setTimestamp(new Date(meta.createdAt));
+  const summaryLines = [
+    `${EMOJI.shield} **${ctx.i18n.t(lang, 'common.backupId')}:** \`${meta.backupId}\``,
+    `${EMOJI.info} **${ctx.i18n.t(lang, 'common.server')}:** ${guild.name}`,
+    `${isPartial ? EMOJI.warn : EMOJI.ok} **${ctx.i18n.t(lang, 'common.status')}:** ${ctx.i18n.t(lang, `common.${isPartial ? 'partial' : 'completed'}`)}`,
+    `${EMOJI.save} **${ctx.i18n.t(lang, 'common.type')}:** ${ctx.i18n.t(lang, `types.${meta.type}`)}`,
+    `${EMOJI.zip} **${ctx.i18n.t(lang, 'common.size')}:** \`${formatBytes(result.manifest.totalSizeBytes)}\` · **${ctx.i18n.t(lang, 'common.duration')}:** \`${formatDuration(meta.durationMs)}\``,
+  ];
+
+  const sections = [
+    { body: summaryLines.join('\n') },
+    {
+      heading: ctx.i18n.t(lang, 'common.categories'),
+      body: meta.categories.map((c) => `\`${ctx.i18n.t(lang, `categories.${c}`)}\``).join('  '),
+    },
+  ];
 
   if (meta.warnings.length > 0) {
-    embed.addFields({
-      name: `${ctx.i18n.t(lang, 'common.warnings')} (${meta.warnings.length})`,
-      value: meta.warnings
+    sections.push({
+      heading: `${EMOJI.warn} ${ctx.i18n.t(lang, 'common.warnings')} (${meta.warnings.length})`,
+      body: meta.warnings
         .slice(0, 5)
-        .map((w) => `• [${w.category}] ${w.message}`)
+        .map((w) => `• **[${w.category}]** ${w.message}`)
         .join('\n')
         .slice(0, 1024),
     });
@@ -117,5 +118,15 @@ export async function handleCreate(
     details: { type: meta.type, status: meta.status },
   });
 
-  await interaction.editReply({ embeds: [embed] });
+  const doneCard = buildV2Card({
+    accentColor: isPartial ? EMBED_COLORS.WARNING : EMBED_COLORS.SUCCESS,
+    title: `${isPartial ? EMOJI.warn : EMOJI.ok} ${ctx.i18n.t(
+      lang,
+      isPartial ? 'commands.create.partialTitle' : 'commands.create.successTitle',
+    )}`,
+    sections,
+    footer: `${meta.createdAt.slice(0, 19).replace('T', ' ')} UTC`,
+  });
+
+  await interaction.editReply(v2Reply(doneCard));
 }

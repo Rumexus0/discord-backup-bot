@@ -1,7 +1,7 @@
 {
   "name": "discord-backup-bot",
   "version": "1.0.0",
-  "description": "Production-grade modular Discord Backup & Restore Bot built with TypeScript, discord.js, SQLite, and JSON.",
+  "description": "Production-grade modular Discord Backup & Restore Bot built with TypeScript, discord.js, and JSON storage.",
   "type": "module",
   "main": "dist/index.js",
   "engines": {
@@ -9,16 +9,16 @@
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist/locales',{recursive:true});for(const f of fs.readdirSync('src/locales'))if(f.endsWith('.json'))fs.copyFileSync('src/locales/'+f,'dist/locales/'+f);\"",
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');for(const d of ['locales','config']){fs.mkdirSync('dist/'+d,{recursive:true});for(const f of fs.readdirSync('src/'+d))if(f.endsWith('.json'))fs.copyFileSync('src/'+d+'/'+f,'dist/'+d+'/'+f);}\"",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy:commands": "tsx src/scripts/deployCommands.ts"
+    "deploy:commands": "tsx src/scripts/deployCommands.ts",
+    "upload:emojis": "tsx src/scripts/uploadEmojis.ts"
   },
   "dependencies": {
     "archiver": "^8.0.0",
-    "better-sqlite3": "^13.2.0",
     "discord.js": "^14.29.0",
     "dotenv": "^18.0.10",
     "pino": "^10.4.0",
@@ -27,7 +27,6 @@
   },
   "devDependencies": {
     "@types/archiver": "^7.0.0",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.19.5",
     "@types/yauzl": "^2.10.3",
     "tsx": "^4.23.16",

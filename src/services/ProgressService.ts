@@ -1,4 +1,5 @@
 import type { BackupCategory, SupportedLanguage } from '../config/constants.js';
+import { EMOJI } from '../utils/ui.js';
 import type { I18nService } from './I18nService.js';
 
 export type StepStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
@@ -62,22 +63,24 @@ export class ProgressService {
     const lines = snap.items.map((item) => {
       const icon =
         item.status === 'completed'
-          ? '✅'
+          ? EMOJI.ok
           : item.status === 'in_progress'
-            ? '🔄'
+            ? EMOJI.load
             : item.status === 'failed'
-              ? '❌'
+              ? EMOJI.err
               : item.status === 'skipped'
-                ? '⏭️'
-                : '⏳';
+                ? EMOJI.warn
+                : '▫️';
       const label = i18n.t(lang, `categories.${item.key}`);
       const statusText = i18n.t(
         lang,
         `common.${item.status === 'in_progress' ? 'inProgress' : item.status}`,
       );
-      return `${icon} **${label}**: ${statusText}${item.detail ? ` (${item.detail})` : ''}`;
+      return `${icon} **${label}** — ${statusText}${item.detail ? ` \`${item.detail}\`` : ''}`;
     });
-    lines.push(`\n**${snap.percent}%** (${snap.doneCount}/${snap.total})`);
+    const filled = Math.round((snap.percent / 100) * 10);
+    const bar = `${'▰'.repeat(filled)}${'▱'.repeat(10 - filled)}`;
+    lines.push(`\n${bar} **${snap.percent}%** \`(${snap.doneCount}/${snap.total})\``);
     return lines.join('\n');
   }
 }

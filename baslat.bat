@@ -30,7 +30,7 @@ if not exist "dist\index.js" (
     )
 )
 
-echo Bot baslatiliyor...
+cls
 node dist\index.js
 set EXIT_CODE=%errorlevel%
 

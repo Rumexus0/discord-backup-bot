@@ -27,7 +27,6 @@ export const BACKUP_CATEGORIES = [
   'permissions',
   'emojis',
   'stickers',
-  'messages',
   'threads',
   'assets',
 ] as const;

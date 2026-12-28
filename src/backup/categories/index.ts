@@ -2,7 +2,6 @@ import type { BackupCategory } from '../../config/constants.js';
 import { AssetsBackupHandler } from './assets.js';
 import { ChannelsBackupHandler } from './channels.js';
 import { EmojisBackupHandler } from './emojis.js';
-import { MessagesBackupHandler } from './messages.js';
 import { PermissionsBackupHandler } from './permissions.js';
 import { RolesBackupHandler } from './roles.js';
 import { ServerBackupHandler } from './server.js';
@@ -46,7 +45,6 @@ export function createDefaultBackupRegistry(): BackupCategoryRegistry {
     .register(new PermissionsBackupHandler())
     .register(new EmojisBackupHandler())
     .register(new StickersBackupHandler())
-    .register(new MessagesBackupHandler())
     .register(new ThreadsBackupHandler())
     .register(new AssetsBackupHandler());
 }

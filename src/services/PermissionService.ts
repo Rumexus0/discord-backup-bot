@@ -6,6 +6,7 @@ export type BackupAction =
   | 'list'
   | 'info'
   | 'restore'
+  | 'transfer'
   | 'delete'
   | 'export'
   | 'import'
@@ -57,7 +58,13 @@ export class PermissionService {
     }
 
     // Destructive actions strictly require Administrator, guild owner, or configured bot owner
-    if (action === 'restore' || action === 'delete' || action === 'settings' || action === 'import') {
+    if (
+      action === 'restore' ||
+      action === 'transfer' ||
+      action === 'delete' ||
+      action === 'settings' ||
+      action === 'import'
+    ) {
       return false;
     }
 

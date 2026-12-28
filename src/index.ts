@@ -12,6 +12,7 @@ import { GuildSettingsRepository } from './database/repositories/GuildSettingsRe
 import { JobHistoryRepository } from './database/repositories/JobHistoryRepository.js';
 import { ScheduleRepository } from './database/repositories/ScheduleRepository.js';
 import { registerInteractionCreateEvent } from './events/interactionCreate.js';
+import { registerMessageCreateEvent } from './events/messageCreate.js';
 import { registerReadyEvent } from './events/ready.js';
 import { I18nService } from './services/I18nService.js';
 import { LoggingService } from './services/LoggingService.js';
@@ -79,7 +80,7 @@ async function bootstrap(): Promise<void> {
   });
 
   registerReadyEvent(client, { logger, db, scheduler });
-  registerInteractionCreateEvent(client, {
+  const commandCtx = {
     config,
     i18n,
     logger,
@@ -91,7 +92,9 @@ async function bootstrap(): Promise<void> {
     restoreManager,
     validator,
     comparator,
-  });
+  };
+  registerInteractionCreateEvent(client, commandCtx);
+  registerMessageCreateEvent(client, commandCtx);
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info('Shutting down bot', { signal });

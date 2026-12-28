@@ -11,11 +11,16 @@ export function registerReadyEvent(
     scheduler: BackupScheduler;
   },
 ): void {
-  client.once('ready', (readyClient) => {
+  client.once('clientReady', (readyClient) => {
     const recovered = deps.db.recoverStaleJobs();
     if (recovered > 0) {
       deps.logger.warn(`Recovered ${recovered} stale in-progress jobs from previous run`);
     }
+
+    process.stdout.write(
+      `\n\x1b[36m  Rumexus Backup Bot\x1b[0m  \x1b[90m•  Prefix: .  •  Slash: /yedek\x1b[0m\n` +
+        `\x1b[90m  ──────────────────────────────────────────────\x1b[0m\n`,
+    );
 
     deps.logger.info('Discord Backup Bot is ready', {
       tag: readyClient.user.tag,

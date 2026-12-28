@@ -1,5 +1,6 @@
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import { EMBED_COLORS, type SupportedLanguage } from '../../config/constants.js';
+import { buildNoticeCard, buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import { askConfirmation, type CommandContext } from '../types.js';
 
 export async function handleDelete(
@@ -12,38 +13,53 @@ export async function handleDelete(
   const record = ctx.backupRepo.findByGuildAndId(guild.id, backupId);
 
   if (!record) {
-    await interaction.editReply(ctx.i18n.t(lang, 'common.backupNotFound', { backupId }));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.delete.confirmTitle'),
+          ctx.i18n.t(lang, 'common.backupNotFound', { backupId }),
+        ),
+      ),
+    );
     return;
   }
 
-  const confirmEmbed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.WARNING)
-    .setTitle(ctx.i18n.t(lang, 'commands.delete.confirmTitle'))
-    .setDescription(
-      ctx.i18n.t(lang, 'commands.delete.confirmDesc', {
+  const confirmed = await askConfirmation(
+    interaction,
+    {
+      accentColor: EMBED_COLORS.WARNING,
+      title: `${EMOJI.trash} ${ctx.i18n.t(lang, 'commands.delete.confirmTitle')}`,
+      subtitle: ctx.i18n.t(lang, 'commands.delete.confirmDesc', {
         backupId: record.id,
         name: record.name,
       }),
-    )
-    .setTimestamp();
+    },
+    ctx.i18n,
+    lang,
+  );
 
-  const confirmed = await askConfirmation(interaction, confirmEmbed, ctx.i18n, lang);
   if (!confirmed) {
-    await interaction.editReply({
-      content: ctx.i18n.t(lang, 'common.operationCancelled'),
-      embeds: [],
-      components: [],
-    });
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'info',
+          ctx.i18n.t(lang, 'commands.delete.confirmTitle'),
+          ctx.i18n.t(lang, 'common.operationCancelled'),
+        ),
+      ),
+    );
     return;
   }
 
   await ctx.backupManager.deleteBackup(guild.id, record.id, interaction.user.id);
 
-  const doneEmbed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.SUCCESS)
-    .setTitle(ctx.i18n.t(lang, 'commands.delete.successTitle'))
-    .setDescription(ctx.i18n.t(lang, 'commands.delete.successDesc', { backupId: record.id }))
-    .setTimestamp();
+  const doneCard = buildV2Card({
+    accentColor: EMBED_COLORS.SUCCESS,
+    title: `${EMOJI.ok} ${ctx.i18n.t(lang, 'commands.delete.successTitle')}`,
+    subtitle: ctx.i18n.t(lang, 'commands.delete.successDesc', { backupId: record.id }),
+    footer: `${guild.name} • ${formatUtcNow()}`,
+  });
 
-  await interaction.editReply({ embeds: [doneEmbed], components: [] });
+  await interaction.editReply(v2Reply(doneCard));
 }

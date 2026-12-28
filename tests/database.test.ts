@@ -6,8 +6,8 @@ import { GuildSettingsRepository } from '../src/database/repositories/GuildSetti
 import { JobHistoryRepository } from '../src/database/repositories/JobHistoryRepository.js';
 import { ScheduleRepository } from '../src/database/repositories/ScheduleRepository.js';
 
-describe('SQLite Database & Repositories', () => {
-  it('runs migrations idempotently and supports all repository CRUD operations', () => {
+describe('JSON Database & Repositories', () => {
+  it('supports all repository CRUD operations and atomic stale job recovery', () => {
     const client = new DatabaseClient(':memory:');
     const backupRepo = new BackupRepository(client.db);
     const settingsRepo = new GuildSettingsRepository(client.db, 'tr');

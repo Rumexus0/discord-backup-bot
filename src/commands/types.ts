@@ -3,10 +3,11 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ComponentType,
+  MessageFlags,
   type ChatInputCommandInteraction,
-  type EmbedBuilder,
+  type ContainerBuilder,
 } from 'discord.js';
-import { CONFIRMATION_TIMEOUT_MS, type SupportedLanguage } from '../config/constants.js';
+import { CONFIRMATION_TIMEOUT_MS, EMBED_COLORS, type SupportedLanguage } from '../config/constants.js';
 import type { AppConfig } from '../config/environment.js';
 import type { BackupComparator } from '../core/BackupComparator.js';
 import type { BackupManager } from '../core/BackupManager.js';
@@ -18,6 +19,7 @@ import type { ScheduleRepository } from '../database/repositories/ScheduleReposi
 import type { I18nService } from '../services/I18nService.js';
 import type { LoggingService } from '../services/LoggingService.js';
 import type { PermissionService } from '../services/PermissionService.js';
+import { buildNoticeCard, buildV2Card, EMOJI, v2Reply } from '../utils/ui.js';
 
 export interface CommandContext {
   config: AppConfig;
@@ -35,7 +37,7 @@ export interface CommandContext {
 
 export async function askConfirmation(
   interaction: ChatInputCommandInteraction,
-  embed: EmbedBuilder,
+  card: { accentColor?: number; title: string; subtitle: string; details?: string },
   i18n: I18nService,
   lang: SupportedLanguage,
 ): Promise<boolean> {
@@ -53,26 +55,38 @@ export async function askConfirmation(
       .setStyle(ButtonStyle.Secondary),
   );
 
-  const message = await interaction.editReply({
-    embeds: [embed],
-    components: [row],
+  const container: ContainerBuilder = buildV2Card({
+    accentColor: card.accentColor ?? EMBED_COLORS.WARNING,
+    title: card.title,
+    subtitle: card.subtitle,
+    sections: card.details ? [{ body: card.details }] : undefined,
+    actionRow: row,
   });
+
+  const message = await interaction.editReply(v2Reply(container));
 
   try {
     const clicked = await message.awaitMessageComponent({
       componentType: ComponentType.Button,
       time: CONFIRMATION_TIMEOUT_MS,
-      filter: (btn) => btn.user.id === interaction.user.id && (btn.customId === confirmId || btn.customId === cancelId),
+      filter: (btn) =>
+        btn.user.id === interaction.user.id &&
+        (btn.customId === confirmId || btn.customId === cancelId),
     });
 
     await clicked.deferUpdate();
-    await interaction.editReply({ components: [] });
     return clicked.customId === confirmId;
   } catch {
+    const timeoutCard = buildNoticeCard(
+      'warning',
+      i18n.t(lang, 'common.confirmationTimeout'),
+      `${EMOJI.warn} ${i18n.t(lang, 'common.operationCancelled')}`,
+    );
     await interaction.editReply({
-      content: i18n.t(lang, 'common.confirmationTimeout'),
+      content: null,
       embeds: [],
-      components: [],
+      components: [timeoutCard],
+      flags: MessageFlags.IsComponentsV2,
     });
     return false;
   }

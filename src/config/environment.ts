@@ -11,14 +11,14 @@ import {
   type SupportedLanguage,
 } from './constants.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const envSchema = z.object({
   DISCORD_TOKEN: z.string().default(''),
   CLIENT_ID: z.string().default(''),
   GUILD_ID: z.string().optional(),
   DEFAULT_LANGUAGE: z.enum(SUPPORTED_LANGUAGES).default('tr'),
-  DATABASE_PATH: z.string().default('./storage/database.sqlite'),
+  DATABASE_PATH: z.string().default('./storage/database.json'),
   BACKUP_PATH: z.string().default('./storage/backups'),
   EXPORT_PATH: z.string().default('./storage/exports'),
   TEMP_PATH: z.string().default('./storage/temp'),

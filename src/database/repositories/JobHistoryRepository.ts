@@ -1,22 +1,8 @@
-import type Database from 'better-sqlite3';
 import type { JobHistoryRecord } from '../../types/database.js';
-
-interface JobRow {
-  id: number;
-  guild_id: string;
-  backup_id: string | null;
-  job_type: JobHistoryRecord['jobType'];
-  status: JobHistoryRecord['status'];
-  started_by: string;
-  started_at: string;
-  completed_at: string | null;
-  duration_ms: number | null;
-  details: string | null;
-  error_message: string | null;
-}
+import type { JsonDatabaseStore } from '../client.js';
 
 export class JobHistoryRepository {
-  constructor(private readonly db: Database.Database) {}
+  constructor(private readonly db: JsonDatabaseStore) {}
 
   public start(input: {
     guildId: string;
@@ -25,21 +11,23 @@ export class JobHistoryRepository {
     startedBy: string;
     details?: string | null;
   }): number {
-    const startedAt = new Date().toISOString();
-    const res = this.db
-      .prepare(
-        `INSERT INTO job_history (guild_id, backup_id, job_type, status, started_by, started_at, details)
-         VALUES (?, ?, ?, 'in_progress', ?, ?, ?)`,
-      )
-      .run(
-        input.guildId,
-        input.backupId ?? null,
-        input.jobType,
-        input.startedBy,
-        startedAt,
-        input.details ?? null,
-      );
-    return Number(res.lastInsertRowid);
+    const id = this.db.data.nextJobId;
+    this.db.data.nextJobId += 1;
+    this.db.data.jobHistory.push({
+      id,
+      guildId: input.guildId,
+      backupId: input.backupId ?? null,
+      jobType: input.jobType,
+      status: 'in_progress',
+      startedBy: input.startedBy,
+      startedAt: new Date().toISOString(),
+      completedAt: null,
+      durationMs: null,
+      details: input.details ?? null,
+      errorMessage: null,
+    });
+    this.db.save();
+    return id;
   }
 
   public finish(
@@ -52,47 +40,28 @@ export class JobHistoryRepository {
       errorMessage?: string | null;
     },
   ): void {
-    this.db
-      .prepare(
-        `UPDATE job_history
-         SET status = ?,
-             backup_id = COALESCE(?, backup_id),
-             completed_at = ?,
-             duration_ms = ?,
-             details = COALESCE(?, details),
-             error_message = ?
-         WHERE id = ?`,
-      )
-      .run(
-        input.status,
-        input.backupId ?? null,
-        new Date().toISOString(),
-        input.durationMs,
-        input.details ?? null,
-        input.errorMessage ?? null,
-        id,
-      );
+    const job = this.db.data.jobHistory.find((j) => j.id === id);
+    if (!job) {
+      return;
+    }
+    job.status = input.status;
+    if (input.backupId !== undefined && input.backupId !== null) {
+      job.backupId = input.backupId;
+    }
+    job.completedAt = new Date().toISOString();
+    job.durationMs = input.durationMs;
+    if (input.details !== undefined && input.details !== null) {
+      job.details = input.details;
+    }
+    job.errorMessage = input.errorMessage ?? null;
+    this.db.save();
   }
 
   public listByGuild(guildId: string, limit = 50): JobHistoryRecord[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM job_history WHERE guild_id = ? ORDER BY started_at DESC LIMIT ?`,
-      )
-      .all(guildId, limit) as JobRow[];
-
-    return rows.map((r) => ({
-      id: r.id,
-      guildId: r.guild_id,
-      backupId: r.backup_id,
-      jobType: r.job_type,
-      status: r.status,
-      startedBy: r.started_by,
-      startedAt: r.started_at,
-      completedAt: r.completed_at,
-      durationMs: r.duration_ms,
-      details: r.details,
-      errorMessage: r.error_message,
-    }));
+    return this.db.data.jobHistory
+      .filter((j) => j.guildId === guildId)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .slice(0, limit)
+      .map((j) => structuredClone(j));
   }
 }

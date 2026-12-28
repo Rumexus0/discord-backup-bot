@@ -1,10 +1,7 @@
-import {
-  AttachmentBuilder,
-  EmbedBuilder,
-  type ChatInputCommandInteraction,
-} from 'discord.js';
+import { AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { EMBED_COLORS, type SupportedLanguage } from '../../config/constants.js';
 import { formatBytes } from '../../utils/helpers.js';
+import { buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import type { CommandContext } from '../types.js';
 
 const DISCORD_ATTACHMENT_LIMIT_BYTES = 24 * 1024 * 1024;
@@ -23,26 +20,35 @@ export async function handleExport(
     interaction.user.id,
   );
 
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.SUCCESS)
-    .setTitle(ctx.i18n.t(lang, 'commands.export.successTitle'))
-    .setDescription(
-      ctx.i18n.t(lang, 'commands.export.successDesc', {
+  const sections = [
+    {
+      body: ctx.i18n.t(lang, 'commands.export.successDesc', {
         backupId,
         fileName: exported.fileName,
         size: formatBytes(exported.sizeBytes),
       }),
-    )
-    .setTimestamp();
+    },
+  ];
 
   if (exported.sizeBytes <= DISCORD_ATTACHMENT_LIMIT_BYTES) {
     const file = new AttachmentBuilder(exported.zipPath, { name: exported.fileName });
-    await interaction.editReply({ embeds: [embed], files: [file] });
-  } else {
-    embed.addFields({
-      name: ctx.i18n.t(lang, 'common.warnings'),
-      value: ctx.i18n.t(lang, 'commands.export.tooLarge', { path: exported.zipPath }),
+    const card = buildV2Card({
+      accentColor: EMBED_COLORS.SUCCESS,
+      title: `${EMOJI.zip} ${ctx.i18n.t(lang, 'commands.export.successTitle')}`,
+      sections,
+      footer: `${guild.name} • ${formatUtcNow()}`,
     });
-    await interaction.editReply({ embeds: [embed] });
+    await interaction.editReply(v2Reply(card, { files: [file] }));
+  } else {
+    sections.push({
+      body: `${EMOJI.warn} **${ctx.i18n.t(lang, 'common.warnings')}**\n${ctx.i18n.t(lang, 'commands.export.tooLarge', { path: exported.zipPath })}`,
+    });
+    const card = buildV2Card({
+      accentColor: EMBED_COLORS.WARNING,
+      title: `${EMOJI.zip} ${ctx.i18n.t(lang, 'commands.export.successTitle')}`,
+      sections,
+      footer: `${guild.name} • ${formatUtcNow()}`,
+    });
+    await interaction.editReply(v2Reply(card));
   }
 }

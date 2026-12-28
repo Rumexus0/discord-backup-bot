@@ -1,10 +1,11 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import { EMBED_COLORS, type SupportedLanguage } from '../../config/constants.js';
 import { ValidationService } from '../../services/ValidationService.js';
 import { FileManager } from '../../storage/FileManager.js';
 import { formatBytes, generateBackupId } from '../../utils/helpers.js';
+import { buildNoticeCard, buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import type { CommandContext } from '../types.js';
 
 export async function handleImport(
@@ -17,15 +18,29 @@ export async function handleImport(
   const customName = interaction.options.getString('name') ?? undefined;
 
   if (!attachment.name.toLowerCase().endsWith('.zip')) {
-    await interaction.editReply(ctx.i18n.t(lang, 'commands.import.invalidFile'));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.import.successTitle'),
+          ctx.i18n.t(lang, 'commands.import.invalidFile'),
+        ),
+      ),
+    );
     return;
   }
 
   if (attachment.size > ctx.config.maxZipSizeBytes) {
     await interaction.editReply(
-      ctx.i18n.t(lang, 'commands.import.failed', {
-        error: `ZIP exceeds limit (${formatBytes(attachment.size)})`,
-      }),
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.import.successTitle'),
+          ctx.i18n.t(lang, 'commands.import.failed', {
+            error: `ZIP exceeds limit (${formatBytes(attachment.size)})`,
+          }),
+        ),
+      ),
     );
     return;
   }
@@ -54,7 +69,7 @@ export async function handleImport(
       clearTimeout(timeout);
     }
     if (buffer.byteLength > ctx.config.maxZipSizeBytes) {
-      throw new Error(`Downloaded ZIP exceeds size limit`);
+      throw new Error('Downloaded ZIP exceeds size limit');
     }
     await fsp.writeFile(tempZipPath, buffer);
 
@@ -73,22 +88,33 @@ export async function handleImport(
       },
     );
 
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLORS.SUCCESS)
-      .setTitle(ctx.i18n.t(lang, 'commands.import.successTitle'))
-      .setDescription(
-        ctx.i18n.t(lang, 'commands.import.successDesc', { backupId: record.id }),
-      )
-      .addFields(
-        { name: ctx.i18n.t(lang, 'common.backupId'), value: `\`${record.id}\``, inline: true },
-        { name: ctx.i18n.t(lang, 'common.size'), value: formatBytes(record.sizeBytes), inline: true },
-      )
-      .setTimestamp();
+    const card = buildV2Card({
+      accentColor: EMBED_COLORS.SUCCESS,
+      title: `${EMOJI.ok} ${ctx.i18n.t(lang, 'commands.import.successTitle')}`,
+      subtitle: ctx.i18n.t(lang, 'commands.import.successDesc', { backupId: record.id }),
+      sections: [
+        {
+          body: [
+            `${EMOJI.shield} **${ctx.i18n.t(lang, 'common.backupId')}:** \`${record.id}\``,
+            `${EMOJI.zip} **${ctx.i18n.t(lang, 'common.size')}:** \`${formatBytes(record.sizeBytes)}\``,
+          ].join('\n'),
+        },
+      ],
+      footer: `${guild.name} • ${formatUtcNow()}`,
+    });
 
-    await interaction.editReply({ embeds: [embed] });
+    await interaction.editReply(v2Reply(card));
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    await interaction.editReply(ctx.i18n.t(lang, 'commands.import.failed', { error: msg }));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.import.successTitle'),
+          ctx.i18n.t(lang, 'commands.import.failed', { error: msg }),
+        ),
+      ),
+    );
   } finally {
     await FileManager.removeFile(tempZipPath).catch(() => undefined);
   }

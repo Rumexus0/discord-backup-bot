@@ -1,124 +1,66 @@
-import type Database from 'better-sqlite3';
-import type { BackupCategory, BackupStatus, BackupType } from '../../config/constants.js';
 import type { BackupRecord } from '../../types/database.js';
-
-interface BackupRow {
-  id: string;
-  guild_id: string;
-  name: string;
-  type: BackupType;
-  categories: string;
-  status: BackupStatus;
-  size_bytes: number;
-  directory_path: string;
-  manifest_checksum: string;
-  created_by: string;
-  is_automatic: number;
-  duration_ms: number;
-  error_message: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-function mapRow(row: BackupRow): BackupRecord {
-  return {
-    id: row.id,
-    guildId: row.guild_id,
-    name: row.name,
-    type: row.type,
-    categories: JSON.parse(row.categories) as BackupCategory[],
-    status: row.status,
-    sizeBytes: row.size_bytes,
-    directoryPath: row.directory_path,
-    manifestChecksum: row.manifest_checksum,
-    createdBy: row.created_by,
-    isAutomatic: row.is_automatic === 1,
-    durationMs: row.duration_ms,
-    errorMessage: row.error_message,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
+import type { JsonDatabaseStore } from '../client.js';
 
 export class BackupRepository {
-  constructor(private readonly db: Database.Database) {}
+  constructor(private readonly db: JsonDatabaseStore) {}
 
   public create(record: Omit<BackupRecord, 'updatedAt'>): BackupRecord {
     const updatedAt = new Date().toISOString();
-    this.db
-      .prepare(
-        `INSERT INTO backups (
-          id, guild_id, name, type, categories, status, size_bytes,
-          directory_path, manifest_checksum, created_by, is_automatic,
-          duration_ms, error_message, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        record.id,
-        record.guildId,
-        record.name,
-        record.type,
-        JSON.stringify(record.categories),
-        record.status,
-        record.sizeBytes,
-        record.directoryPath,
-        record.manifestChecksum,
-        record.createdBy,
-        record.isAutomatic ? 1 : 0,
-        record.durationMs,
-        record.errorMessage,
-        record.createdAt,
-        updatedAt,
-      );
-    return { ...record, updatedAt };
+    const full: BackupRecord = {
+      ...record,
+      categories: [...record.categories],
+      updatedAt,
+    };
+    this.db.data.backups.push(full);
+    this.db.save();
+    return structuredClone(full);
   }
 
   public findById(id: string): BackupRecord | null {
-    const row = this.db
-      .prepare(`SELECT * FROM backups WHERE id = ? AND status != 'deleted'`)
-      .get(id) as BackupRow | undefined;
-    return row ? mapRow(row) : null;
+    const found = this.db.data.backups.find((b) => b.id === id && b.status !== 'deleted');
+    return found ? structuredClone(found) : null;
   }
 
   public findByGuildAndId(guildId: string, id: string): BackupRecord | null {
-    const row = this.db
-      .prepare(`SELECT * FROM backups WHERE guild_id = ? AND id = ? AND status != 'deleted'`)
-      .get(guildId, id) as BackupRow | undefined;
-    return row ? mapRow(row) : null;
+    const found = this.db.data.backups.find(
+      (b) => b.guildId === guildId && b.id === id && b.status !== 'deleted',
+    );
+    return found ? structuredClone(found) : null;
   }
 
   public listByGuild(guildId: string, limit = 50): BackupRecord[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM backups
-         WHERE guild_id = ? AND status != 'deleted'
-         ORDER BY created_at DESC
-         LIMIT ?`,
-      )
-      .all(guildId, limit) as BackupRow[];
-    return rows.map(mapRow);
+    return this.db.data.backups
+      .filter((b) => b.guildId === guildId && b.status !== 'deleted')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((b) => structuredClone(b));
   }
 
   public listAutomaticByGuild(guildId: string): BackupRecord[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM backups
-         WHERE guild_id = ? AND is_automatic = 1 AND status != 'deleted'
-         ORDER BY created_at DESC`,
-      )
-      .all(guildId) as BackupRow[];
-    return rows.map(mapRow);
+    return this.db.data.backups
+      .filter((b) => b.guildId === guildId && b.isAutomatic && b.status !== 'deleted')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((b) => structuredClone(b));
   }
 
   public markDeleted(id: string): boolean {
-    const res = this.db
-      .prepare(`UPDATE backups SET status = 'deleted', updated_at = ? WHERE id = ?`)
-      .run(new Date().toISOString(), id);
-    return res.changes > 0;
+    const found = this.db.data.backups.find((b) => b.id === id);
+    if (!found) {
+      return false;
+    }
+    found.status = 'deleted';
+    found.updatedAt = new Date().toISOString();
+    this.db.save();
+    return true;
   }
 
   public hardDelete(id: string): boolean {
-    const res = this.db.prepare(`DELETE FROM backups WHERE id = ?`).run(id);
-    return res.changes > 0;
+    const before = this.db.data.backups.length;
+    this.db.data.backups = this.db.data.backups.filter((b) => b.id !== id);
+    const changed = this.db.data.backups.length < before;
+    if (changed) {
+      this.db.save();
+    }
+    return changed;
   }
 }

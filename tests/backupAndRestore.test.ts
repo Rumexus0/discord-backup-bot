@@ -190,7 +190,7 @@ describe('BackupManager, Validator, Comparator, RestoreManager (Integration)', (
     });
 
     expect(created.metadata.status).toBe('completed');
-    expect(created.manifest.totalFiles).toBeGreaterThanOrEqual(9);
+    expect(created.manifest.totalFiles).toBeGreaterThanOrEqual(8);
 
     const dbRecord = backupRepo.findByGuildAndId(state.id, created.metadata.backupId);
     expect(dbRecord).not.toBeNull();
@@ -305,8 +305,7 @@ describe('BackupManager, Validator, Comparator, RestoreManager (Integration)', (
     expect(targetState.deletedRoleIds).toContain('222222222222222288');
     expect(targetState.roles.some((r) => r.name === 'Moderator')).toBe(true);
     expect(targetState.channels.some((c) => c.name === 'chat')).toBe(true);
-    expect(targetState.sentMessages).toHaveLength(2);
-    expect(targetState.sentMessages[0]?.content).toContain('alice#0001');
+    expect(targetState.sentMessages).toHaveLength(0);
   });
 
   it('isolates single-category failure as partial backup and never marks it completed', async () => {

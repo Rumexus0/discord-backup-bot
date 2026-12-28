@@ -64,7 +64,7 @@ describe('Error Handling & Command Builder', () => {
     expect(attempts).toBe(2);
   });
 
-  it('builds /backup slash command with all 10 required subcommands', () => {
+  it('builds /backup slash command with all 11 required subcommands', () => {
     const i18n = new I18nService('en');
     const json = buildBackupCommand(i18n).toJSON();
     expect(json.name).toBe('backup');
@@ -80,6 +80,7 @@ describe('Error Handling & Command Builder', () => {
       'list',
       'restore',
       'settings',
+      'transfer',
     ]);
   });
 });

@@ -1,9 +1,10 @@
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import {
   EMBED_COLORS,
   type ScheduleFrequency,
   type SupportedLanguage,
 } from '../../config/constants.js';
+import { buildNoticeCard, buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import type { CommandContext } from '../types.js';
 
 export async function handleSettings(
@@ -13,7 +14,6 @@ export async function handleSettings(
 ): Promise<void> {
   const guild = interaction.guild!;
   const newLang = interaction.options.getString('language') as SupportedLanguage | null;
-  const messageLimit = interaction.options.getInteger('message_limit');
   const autoEnabled = interaction.options.getBoolean('auto_enabled');
   const frequency = interaction.options.getString('frequency') as ScheduleFrequency | null;
   const intervalMinutes = interaction.options.getInteger('interval_minutes');
@@ -21,21 +21,25 @@ export async function handleSettings(
   const notificationChannel = interaction.options.getChannel('notification_channel');
 
   if (frequency === 'custom' && intervalMinutes !== null && intervalMinutes < 15) {
-    await interaction.editReply(ctx.i18n.t(lang, 'commands.settings.invalidInterval'));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'warning',
+          ctx.i18n.t(lang, 'commands.settings.title'),
+          ctx.i18n.t(lang, 'commands.settings.invalidInterval'),
+        ),
+      ),
+    );
     return;
   }
 
   const hasSettingsChange =
-    newLang !== null ||
-    messageLimit !== null ||
-    maxAutoBackups !== null ||
-    notificationChannel !== null;
+    newLang !== null || maxAutoBackups !== null || notificationChannel !== null;
 
   let settings = ctx.settingsRepo.getOrDefault(guild.id);
   if (hasSettingsChange) {
     settings = ctx.settingsRepo.upsert(guild.id, {
       ...(newLang ? { language: newLang } : {}),
-      ...(messageLimit !== null ? { messageLimitPerChannel: messageLimit } : {}),
       ...(maxAutoBackups !== null ? { maxAutoBackups } : {}),
       ...(notificationChannel ? { notificationChannelId: notificationChannel.id } : {}),
     });
@@ -44,7 +48,12 @@ export async function handleSettings(
   const activeLang = settings.language;
 
   let schedule = ctx.scheduleRepo.findByGuild(guild.id);
-  if (autoEnabled !== null || frequency !== null || intervalMinutes !== null || maxAutoBackups !== null) {
+  if (
+    autoEnabled !== null ||
+    frequency !== null ||
+    intervalMinutes !== null ||
+    maxAutoBackups !== null
+  ) {
     schedule = ctx.scheduleRepo.upsert({
       guildId: guild.id,
       enabled: autoEnabled ?? schedule?.enabled ?? false,
@@ -55,58 +64,31 @@ export async function handleSettings(
     });
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(hasSettingsChange || autoEnabled !== null ? EMBED_COLORS.SUCCESS : EMBED_COLORS.PRIMARY)
-    .setTitle(
-      ctx.i18n.t(
-        activeLang,
-        hasSettingsChange || autoEnabled !== null
-          ? 'commands.settings.updatedTitle'
-          : 'commands.settings.title',
-      ),
-    )
-    .addFields(
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.languageLabel'),
-        value: activeLang.toUpperCase(),
-        inline: true,
-      },
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.messageLimitLabel'),
-        value: String(settings.messageLimitPerChannel),
-        inline: true,
-      },
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.autoBackupLabel'),
-        value: ctx.i18n.t(activeLang, schedule?.enabled ? 'common.enabled' : 'common.disabled'),
-        inline: true,
-      },
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.frequencyLabel'),
-        value: schedule ? `${schedule.frequency} (${schedule.intervalMinutes}m)` : ctx.i18n.t(activeLang, 'common.none'),
-        inline: true,
-      },
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.maxBackupsLabel'),
-        value: String(schedule?.maxBackups ?? settings.maxAutoBackups),
-        inline: true,
-      },
-      {
-        name: ctx.i18n.t(activeLang, 'commands.settings.notifyChannelLabel'),
-        value: settings.notificationChannelId
-          ? `<#${settings.notificationChannelId}>`
-          : ctx.i18n.t(activeLang, 'common.none'),
-        inline: true,
-      },
-    )
-    .setTimestamp();
+  const changed = hasSettingsChange || autoEnabled !== null;
+  const lines = [
+    `${EMOJI.info} **${ctx.i18n.t(activeLang, 'commands.settings.languageLabel')}:** \`${activeLang.toUpperCase()}\``,
+    `${schedule?.enabled ? EMOJI.ok : EMOJI.warn} **${ctx.i18n.t(activeLang, 'commands.settings.autoBackupLabel')}:** ${ctx.i18n.t(activeLang, schedule?.enabled ? 'common.enabled' : 'common.disabled')}`,
+    `${EMOJI.load} **${ctx.i18n.t(activeLang, 'commands.settings.frequencyLabel')}:** ${schedule ? `\`${schedule.frequency} (${schedule.intervalMinutes} dk)\`` : ctx.i18n.t(activeLang, 'common.none')}`,
+    `${EMOJI.zip} **${ctx.i18n.t(activeLang, 'commands.settings.maxBackupsLabel')}:** \`${schedule?.maxBackups ?? settings.maxAutoBackups}\``,
+    `${EMOJI.shield} **${ctx.i18n.t(activeLang, 'commands.settings.notifyChannelLabel')}:** ${settings.notificationChannelId ? `<#${settings.notificationChannelId}>` : ctx.i18n.t(activeLang, 'common.none')}`,
+  ];
 
   if (schedule?.enabled && schedule.nextRunAt) {
-    embed.addFields({
-      name: ctx.i18n.t(activeLang, 'commands.settings.nextRunLabel'),
-      value: `${schedule.nextRunAt.slice(0, 19).replace('T', ' ')} UTC`,
-    });
+    lines.push(
+      `${EMOJI.gear} **${ctx.i18n.t(activeLang, 'commands.settings.nextRunLabel')}:** \`${schedule.nextRunAt.slice(0, 19).replace('T', ' ')} UTC\``,
+    );
   }
 
-  await interaction.editReply({ embeds: [embed] });
+  const card = buildV2Card({
+    accentColor: changed ? EMBED_COLORS.SUCCESS : EMBED_COLORS.PRIMARY,
+    title: `${changed ? EMOJI.ok : EMOJI.gear} ${ctx.i18n.t(
+      activeLang,
+      changed ? 'commands.settings.updatedTitle' : 'commands.settings.title',
+    )}`,
+    subtitle: guild.name,
+    sections: [{ body: lines.join('\n') }],
+    footer: formatUtcNow(),
+  });
+
+  await interaction.editReply(v2Reply(card));
 }

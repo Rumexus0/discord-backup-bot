@@ -1,4 +1,4 @@
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import {
   EMBED_COLORS,
   type BackupCategory,
@@ -8,6 +8,14 @@ import {
 import { ProgressService } from '../../services/ProgressService.js';
 import { ValidationService } from '../../services/ValidationService.js';
 import { formatDuration } from '../../utils/helpers.js';
+import {
+  buildNoticeCard,
+  buildV2Card,
+  EMOJI,
+  formatUtcNow,
+  v2Reply,
+  type V2CardSection,
+} from '../../utils/ui.js';
 import { askConfirmation, type CommandContext } from '../types.js';
 
 export async function handleRestore(
@@ -19,20 +27,33 @@ export async function handleRestore(
   const backupId = interaction.options.getString('backup_id', true);
   const mode = interaction.options.getString('mode', true) as RestoreMode;
   const rawCategories = interaction.options.getString('categories');
-  const includeMessages = interaction.options.getBoolean('include_messages') ?? false;
 
   const record = ctx.backupRepo.findByGuildAndId(guild.id, backupId);
   if (!record) {
-    await interaction.editReply(ctx.i18n.t(lang, 'common.backupNotFound', { backupId }));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.restore.progressTitle'),
+          ctx.i18n.t(lang, 'common.backupNotFound', { backupId }),
+        ),
+      ),
+    );
     return;
   }
 
   const validation = await ctx.validator.validateDirectory(record.directoryPath, record);
   if (!validation.valid) {
     await interaction.editReply(
-      ctx.i18n.t(lang, 'commands.restore.validationFailed', {
-        error: validation.errors.slice(0, 3).join('; '),
-      }),
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.restore.failedTitle'),
+          ctx.i18n.t(lang, 'commands.restore.validationFailed', {
+            error: validation.errors.slice(0, 3).join('; '),
+          }),
+        ),
+      ),
     );
     return;
   }
@@ -42,53 +63,69 @@ export async function handleRestore(
     const parsed = ValidationService.resolveCategories('custom', rawCategories);
     if (parsed.invalid.length > 0 || parsed.categories.length === 0) {
       await interaction.editReply(
-        ctx.i18n.t(lang, 'commands.create.invalidCategories', {
-          invalid: parsed.invalid.join(', ') || 'empty',
-          valid: record.categories.join(', '),
-        }),
+        v2Reply(
+          buildNoticeCard(
+            'error',
+            ctx.i18n.t(lang, 'commands.restore.failedTitle'),
+            ctx.i18n.t(lang, 'commands.create.invalidCategories', {
+              invalid: parsed.invalid.join(', ') || 'empty',
+              valid: record.categories.join(', '),
+            }),
+          ),
+        ),
       );
       return;
     }
     selectedCategories = parsed.categories.filter((c) => record.categories.includes(c));
   }
 
-  const confirmEmbed = new EmbedBuilder()
-    .setColor(mode === 'full' ? EMBED_COLORS.ERROR : EMBED_COLORS.WARNING)
-    .setTitle(ctx.i18n.t(lang, 'commands.restore.confirmTitle'))
-    .setDescription(
-      ctx.i18n.t(lang, 'commands.restore.confirmDesc', {
+  const confirmed = await askConfirmation(
+    interaction,
+    {
+      accentColor: mode === 'full' ? EMBED_COLORS.ERROR : EMBED_COLORS.WARNING,
+      title: `${EMOJI.restore} ${ctx.i18n.t(lang, 'commands.restore.confirmTitle')}`,
+      subtitle: ctx.i18n.t(lang, 'commands.restore.confirmDesc', {
         backupId,
         mode: ctx.i18n.t(lang, `restoreModes.${mode}`),
         categories: selectedCategories.map((c) => ctx.i18n.t(lang, `categories.${c}`)).join(', '),
-      }) +
-        (mode === 'full'
-          ? `\n\n⚠️ ${ctx.i18n.t(lang, 'commands.restore.confirmFullWarning')}`
-          : ''),
-    )
-    .setTimestamp();
+      }),
+      details:
+        mode === 'full'
+          ? `${EMOJI.warn} ${ctx.i18n.t(lang, 'commands.restore.confirmFullWarning')}`
+          : undefined,
+    },
+    ctx.i18n,
+    lang,
+  );
 
-  const confirmed = await askConfirmation(interaction, confirmEmbed, ctx.i18n, lang);
   if (!confirmed) {
-    await interaction.editReply({
-      content: ctx.i18n.t(lang, 'common.operationCancelled'),
-      embeds: [],
-      components: [],
-    });
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'info',
+          ctx.i18n.t(lang, 'commands.restore.confirmTitle'),
+          ctx.i18n.t(lang, 'common.operationCancelled'),
+        ),
+      ),
+    );
     return;
   }
 
+  const renderProgress = () =>
+    buildV2Card({
+      accentColor: EMBED_COLORS.INFO,
+      title: `${EMOJI.load} ${ctx.i18n.t(lang, 'commands.restore.progressTitle')}`,
+      subtitle: ctx.i18n.t(lang, 'commands.restore.progressDesc', { backupId }),
+      sections: [{ body: progress.formatForEmbed(ctx.i18n, lang) }],
+      footer: `${guild.name} • ${formatUtcNow()}`,
+    });
+
   const progress = new ProgressService(selectedCategories, async () => {
-    const embed = new EmbedBuilder()
-      .setColor(EMBED_COLORS.INFO)
-      .setTitle(ctx.i18n.t(lang, 'commands.restore.progressTitle'))
-      .setDescription(
-        `${ctx.i18n.t(lang, 'commands.restore.progressDesc', { backupId })}\n\n${progress.formatForEmbed(ctx.i18n, lang)}`,
-      )
-      .setTimestamp();
-    await interaction.editReply({ embeds: [embed] }).catch(() => undefined);
+    await interaction.editReply(v2Reply(renderProgress())).catch(() => undefined);
   });
 
-  const settings = ctx.settingsRepo.getOrDefault(guild.id);
+  await interaction.editReply(v2Reply(renderProgress()));
+
   const report = await ctx.restoreManager.restoreBackup(
     guild,
     {
@@ -98,8 +135,8 @@ export async function handleRestore(
       requestedBy: interaction.user.id,
       language: lang,
       allowDestructiveDelete: mode === 'full',
-      restoreMessages: includeMessages,
-      maxMessagesPerChannel: settings.messageLimitPerChannel,
+      restoreMessages: false,
+      maxMessagesPerChannel: 0,
     },
     progress,
   );
@@ -108,48 +145,57 @@ export async function handleRestore(
   const skipped = report.reports.reduce((a, r) => a + r.skipped, 0);
   const failed = report.reports.reduce((a, r) => a + r.failed, 0);
 
-  const resultEmbed = new EmbedBuilder()
-    .setColor(
-      report.status === 'completed'
-        ? EMBED_COLORS.SUCCESS
-        : report.status === 'partial'
-          ? EMBED_COLORS.WARNING
-          : EMBED_COLORS.ERROR,
-    )
-    .setTitle(
-      ctx.i18n.t(
-        lang,
-        report.status === 'completed'
-          ? 'commands.restore.successTitle'
-          : report.status === 'partial'
-            ? 'commands.restore.partialTitle'
-            : 'commands.restore.failedTitle',
-      ),
-    )
-    .setDescription(
-      ctx.i18n.t(lang, 'commands.restore.statsLine', { succeeded, skipped, failed }),
-    )
-    .addFields(
-      { name: ctx.i18n.t(lang, 'common.backupId'), value: `\`${backupId}\``, inline: true },
-      { name: ctx.i18n.t(lang, 'common.duration'), value: formatDuration(report.durationMs), inline: true },
-    )
-    .setTimestamp();
+  const statusIcon =
+    report.status === 'completed'
+      ? EMOJI.ok
+      : report.status === 'partial'
+        ? EMOJI.warn
+        : EMOJI.err;
+
+  const sections: V2CardSection[] = [
+    {
+      body: [
+        `${EMOJI.shield} **${ctx.i18n.t(lang, 'common.backupId')}:** \`${backupId}\``,
+        `${EMOJI.restore} **${ctx.i18n.t(lang, 'common.duration')}:** \`${formatDuration(report.durationMs)}\``,
+        `${statusIcon} ${ctx.i18n.t(lang, 'commands.restore.statsLine', { succeeded, skipped, failed })}`,
+      ].join('\n'),
+    },
+  ];
 
   const warnings = report.reports.flatMap((r) => r.warnings);
   if (warnings.length > 0) {
-    resultEmbed.addFields({
-      name: `${ctx.i18n.t(lang, 'common.warnings')} (${warnings.length})`,
-      value: warnings.slice(0, 5).map((w) => `• ${w}`).join('\n').slice(0, 1024),
+    sections.push({
+      heading: `${EMOJI.warn} ${ctx.i18n.t(lang, 'common.warnings')} (${warnings.length})`,
+      body: warnings.slice(0, 5).map((w) => `• ${w}`).join('\n').slice(0, 1024),
     });
   }
 
   const errors = report.reports.flatMap((r) => r.errors);
   if (errors.length > 0) {
-    resultEmbed.addFields({
-      name: `${ctx.i18n.t(lang, 'common.errors')} (${errors.length})`,
-      value: errors.slice(0, 5).map((e) => `• ${e}`).join('\n').slice(0, 1024),
+    sections.push({
+      heading: `${EMOJI.err} ${ctx.i18n.t(lang, 'common.errors')} (${errors.length})`,
+      body: errors.slice(0, 5).map((e) => `• ${e}`).join('\n').slice(0, 1024),
     });
   }
 
-  await interaction.editReply({ embeds: [resultEmbed] });
+  const resultCard = buildV2Card({
+    accentColor:
+      report.status === 'completed'
+        ? EMBED_COLORS.SUCCESS
+        : report.status === 'partial'
+          ? EMBED_COLORS.WARNING
+          : EMBED_COLORS.ERROR,
+    title: `${statusIcon} ${ctx.i18n.t(
+      lang,
+      report.status === 'completed'
+        ? 'commands.restore.successTitle'
+        : report.status === 'partial'
+          ? 'commands.restore.partialTitle'
+          : 'commands.restore.failedTitle',
+    )}`,
+    sections,
+    footer: `${guild.name} • ${formatUtcNow()}`,
+  });
+
+  await interaction.editReply(v2Reply(resultCard));
 }

@@ -1,6 +1,7 @@
-import { EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import { EMBED_COLORS, type SupportedLanguage } from '../../config/constants.js';
 import type { RestoreDiffItem } from '../../types/restore.js';
+import { buildNoticeCard, buildV2Card, EMOJI, formatUtcNow, v2Reply } from '../../utils/ui.js';
 import type { CommandContext } from '../types.js';
 
 function formatDiffSection(items: readonly RestoreDiffItem[]): string {
@@ -8,8 +9,8 @@ function formatDiffSection(items: readonly RestoreDiffItem[]): string {
   return items
     .slice(0, 10)
     .map((item) => {
-      const symbol = item.status === 'added' ? '➕' : item.status === 'removed' ? '➖' : '✏️';
-      const detail = item.details?.length ? ` (${item.details.join(', ')})` : '';
+      const symbol = item.status === 'added' ? EMOJI.ok : item.status === 'removed' ? EMOJI.err : EMOJI.warn;
+      const detail = item.details?.length ? ` \`(${item.details.join(', ')})\`` : '';
       return `${symbol} ${item.name}${detail}`;
     })
     .join('\n')
@@ -27,12 +28,28 @@ export async function handleCompare(
 
   const left = ctx.backupRepo.findByGuildAndId(guild.id, leftId);
   if (!left) {
-    await interaction.editReply(ctx.i18n.t(lang, 'common.backupNotFound', { backupId: leftId }));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.compare.title'),
+          ctx.i18n.t(lang, 'common.backupNotFound', { backupId: leftId }),
+        ),
+      ),
+    );
     return;
   }
   const right = ctx.backupRepo.findByGuildAndId(guild.id, rightId);
   if (!right) {
-    await interaction.editReply(ctx.i18n.t(lang, 'common.backupNotFound', { backupId: rightId }));
+    await interaction.editReply(
+      v2Reply(
+        buildNoticeCard(
+          'error',
+          ctx.i18n.t(lang, 'commands.compare.title'),
+          ctx.i18n.t(lang, 'common.backupNotFound', { backupId: rightId }),
+        ),
+      ),
+    );
     return;
   }
 
@@ -44,17 +61,9 @@ export async function handleCompare(
   );
 
   const totalDiffs = diff.summary.added + diff.summary.removed + diff.summary.modified;
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.INFO)
-    .setTitle(ctx.i18n.t(lang, 'commands.compare.title'))
-    .setDescription(
-      totalDiffs === 0
-        ? ctx.i18n.t(lang, 'commands.compare.noDifferences')
-        : `${ctx.i18n.t(lang, 'commands.compare.summary', diff.summary)}\n\`${left.id}\` ↔ \`${right.id}\``,
-    )
-    .setTimestamp();
+  const sections = [];
 
-  const sections: Array<[string, RestoreDiffItem[]]> = [
+  const sectionDefs: Array<[string, RestoreDiffItem[]]> = [
     [ctx.i18n.t(lang, 'categories.server'), diff.server],
     [ctx.i18n.t(lang, 'categories.roles'), diff.roles],
     [ctx.i18n.t(lang, 'categories.channels'), diff.channels],
@@ -63,11 +72,25 @@ export async function handleCompare(
     [ctx.i18n.t(lang, 'categories.stickers'), diff.stickers],
   ];
 
-  for (const [label, items] of sections) {
+  for (const [label, items] of sectionDefs) {
     if (items.length > 0) {
-      embed.addFields({ name: `${label} (${items.length})`, value: formatDiffSection(items) });
+      sections.push({
+        heading: `${label} (${items.length})`,
+        body: formatDiffSection(items),
+      });
     }
   }
 
-  await interaction.editReply({ embeds: [embed] });
+  const card = buildV2Card({
+    accentColor: EMBED_COLORS.INFO,
+    title: `${EMOJI.diff} ${ctx.i18n.t(lang, 'commands.compare.title')}`,
+    subtitle:
+      totalDiffs === 0
+        ? ctx.i18n.t(lang, 'commands.compare.noDifferences')
+        : `${ctx.i18n.t(lang, 'commands.compare.summary', diff.summary)}\n\`${left.id}\` ↔ \`${right.id}\``,
+    sections,
+    footer: `${guild.name} • ${formatUtcNow()}`,
+  });
+
+  await interaction.editReply(v2Reply(card));
 }

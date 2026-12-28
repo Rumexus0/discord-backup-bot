@@ -576,4 +576,129 @@ export class BackupManager {
       throw err;
     }
   }
+
+  public async cloneBackupToGuild(
+    sourceGuildId: string,
+    backupId: string,
+    targetGuildId: string,
+    userId: string,
+    options?: { customName?: string; language?: SupportedLanguage },
+  ): Promise<BackupRecord> {
+    const safeSourceId = sanitizeId(sourceGuildId, 'sourceGuildId');
+    const safeBackupId = sanitizeId(backupId, 'backupId');
+    const safeTargetId = sanitizeId(targetGuildId, 'targetGuildId');
+
+    const source = this.deps.backupRepo.findByGuildAndId(safeSourceId, safeBackupId);
+    if (!source) {
+      throw new AppError(
+        ErrorCategory.VALIDATION,
+        'BACKUP_NOT_FOUND',
+        `Backup ${safeBackupId} not found for guild ${safeSourceId}`,
+      );
+    }
+
+    const validation = await this.deps.validator.validateDirectory(source.directoryPath, source);
+    if (!validation.valid || !validation.metadata) {
+      throw new AppError(
+        ErrorCategory.VALIDATION,
+        'BACKUP_VALIDATION_FAILED',
+        `Source backup validation failed: ${validation.errors.join('; ')}`,
+      );
+    }
+    if (validation.metadata.status === 'failed') {
+      throw new AppError(
+        ErrorCategory.VALIDATION,
+        'TRANSFER_FAILED_BACKUP_REJECTED',
+        'Cannot transfer a backup marked as failed',
+      );
+    }
+
+    const newBackupId = generateBackupId();
+    const stagingDir = path.join(this.deps.tempRootDir, `transfer_${newBackupId}`);
+    const finalDir = FileManager.resolveSafePath(
+      this.deps.backupRootDir,
+      path.join(safeTargetId, newBackupId),
+    );
+    let movedToFinal = false;
+    let committed = false;
+    const startTime = Date.now();
+
+    try {
+      await FileManager.ensureDir(stagingDir);
+      await fsp.cp(source.directoryPath, stagingDir, { recursive: true });
+
+      const metadata: BackupMetadata = {
+        ...validation.metadata,
+        backupId: newBackupId,
+        guildId: safeTargetId,
+        name: (options?.customName?.trim() || `${validation.metadata.name} (transfer)`).slice(0, 100),
+        createdBy: userId,
+        language: options?.language ?? validation.metadata.language,
+      };
+      await JsonStorage.writeJson(stagingDir, 'metadata.json', metadata);
+
+      const files = await FileManager.listFilesRecursive(stagingDir);
+      const manifestFiles: ManifestFileEntry[] = [];
+      let totalSizeBytes = 0;
+      for (const rel of files) {
+        if (rel === 'manifest.json') continue;
+        const abs = FileManager.resolveSafePath(stagingDir, rel);
+        const st = await fsp.stat(abs);
+        const hash = await sha256File(abs);
+        manifestFiles.push({ path: rel, sizeBytes: st.size, sha256: hash });
+        totalSizeBytes += st.size;
+      }
+
+      const manifest: BackupManifest = {
+        schemaVersion: metadata.schemaVersion,
+        appVersion: APP_VERSION,
+        backupId: newBackupId,
+        guildId: safeTargetId,
+        createdAt: metadata.createdAt,
+        totalFiles: manifestFiles.length,
+        totalSizeBytes,
+        files: manifestFiles,
+        manifestChecksum: computeManifestChecksum(manifestFiles),
+      };
+      await JsonStorage.writeJson(stagingDir, 'manifest.json', manifest);
+
+      await FileManager.moveDirectory(stagingDir, finalDir);
+      movedToFinal = true;
+
+      const record = this.deps.backupRepo.create({
+        id: newBackupId,
+        guildId: safeTargetId,
+        name: metadata.name,
+        type: metadata.type,
+        categories: metadata.categories,
+        status: metadata.status,
+        sizeBytes: totalSizeBytes,
+        directoryPath: finalDir,
+        manifestChecksum: manifest.manifestChecksum,
+        createdBy: userId,
+        isAutomatic: false,
+        durationMs: Date.now() - startTime,
+        errorMessage: null,
+        createdAt: metadata.createdAt,
+      });
+      committed = true;
+
+      this.deps.logger.audit({
+        guildId: safeTargetId,
+        userId,
+        action: 'backup.transfer',
+        targetId: newBackupId,
+        status: 'success',
+        details: { sourceGuildId: safeSourceId, sourceBackupId: safeBackupId },
+      });
+
+      return record;
+    } catch (err) {
+      await FileManager.removeDirectory(stagingDir).catch(() => undefined);
+      if (movedToFinal && !committed) {
+        await FileManager.removeDirectory(finalDir).catch(() => undefined);
+      }
+      throw err;
+    }
+  }
 }
