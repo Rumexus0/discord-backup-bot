@@ -286,7 +286,7 @@ export class BackupManager {
       await FileManager.moveDirectory(stagingDir, finalDir);
       movedToFinal = true;
 
-      // Persist SQLite metadata record
+      // Persist JSON database metadata record
       this.deps.backupRepo.create({
         id: backupId,
         guildId,

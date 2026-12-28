@@ -351,7 +351,7 @@ describe('BackupManager, Validator, Comparator, RestoreManager (Integration)', (
     expect(res.metadata.categoryResults.find((r) => r.category === 'roles')?.success).toBe(true);
   });
 
-  it('keeps metadata/manifest/SQLite totalSizeBytes consistent and rejects invalid manifest counts', async () => {
+  it('keeps metadata/manifest/JSON DB totalSizeBytes consistent and rejects invalid manifest counts', async () => {
     const { backupManager, validator, backupRepo } = await setup();
     const state = makeBaseGuildState();
     const created = await backupManager.createBackup(createMockGuild(state), {
@@ -377,11 +377,11 @@ describe('BackupManager, Validator, Comparator, RestoreManager (Integration)', (
     expect(invalidRes.errors.some((e) => e.includes('totalFiles mismatch'))).toBe(true);
   });
 
-  it('cleans up finalDir if SQLite backupRepo.create throws after moving staging directory', async () => {
+  it('cleans up finalDir if JSON DB backupRepo.create throws after moving staging directory', async () => {
     const { backupManager, backupRepo, tmpDir: root } = await setup();
     const originalCreate = backupRepo.create.bind(backupRepo);
     backupRepo.create = () => {
-      throw new Error('SQLITE_FULL: database or disk is full');
+      throw new Error('DB_WRITE_FAILED: disk is full');
     };
 
     try {
@@ -392,7 +392,7 @@ describe('BackupManager, Validator, Comparator, RestoreManager (Integration)', (
           createdBy: '999999999999999999',
           language: 'en',
         }),
-      ).rejects.toThrow('SQLITE_FULL');
+      ).rejects.toThrow('DB_WRITE_FAILED');
 
       const guildBackupsDir = path.join(root, 'backups', makeBaseGuildState().id);
       const entries = await fsp.readdir(guildBackupsDir).catch(() => []);

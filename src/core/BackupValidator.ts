@@ -149,16 +149,16 @@ export class BackupValidator {
 
     if (dbRecord && manifest) {
       if (dbRecord.id !== manifest.backupId) {
-        errors.push(`SQLite backup ID (${dbRecord.id}) does not match manifest (${manifest.backupId})`);
+        errors.push(`Database backup ID (${dbRecord.id}) does not match manifest (${manifest.backupId})`);
       }
       if (dbRecord.guildId !== manifest.guildId) {
-        errors.push(`SQLite guild ID (${dbRecord.guildId}) does not match manifest (${manifest.guildId})`);
+        errors.push(`Database guild ID (${dbRecord.guildId}) does not match manifest (${manifest.guildId})`);
       }
       if (
         dbRecord.manifestChecksum &&
         dbRecord.manifestChecksum !== manifest.manifestChecksum
       ) {
-        errors.push('SQLite manifest checksum does not match JSON manifest checksum');
+        errors.push('Database manifest checksum does not match JSON manifest checksum');
       }
     }
 

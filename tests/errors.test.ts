@@ -15,7 +15,7 @@ describe('Error Handling & Command Builder', () => {
     expect(classifyError({ code: 'ENOENT', message: 'no such file' }).category).toBe(
       ErrorCategory.FILESYSTEM,
     );
-    expect(classifyError({ code: 'SQLITE_BUSY', message: 'database is locked' }).category).toBe(
+    expect(classifyError({ code: 'DB_BUSY', message: 'database is locked' }).category).toBe(
       ErrorCategory.DATABASE,
     );
     expect(classifyError(new SyntaxError('Unexpected token in JSON')).category).toBe(

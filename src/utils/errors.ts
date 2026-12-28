@@ -105,11 +105,11 @@ export function classifyError(err: unknown): AppError {
 
     if (
       typeof maybeErr.code === 'string' &&
-      maybeErr.code.startsWith('SQLITE_')
+      maybeErr.code.startsWith('DB_')
     ) {
       return new AppError(ErrorCategory.DATABASE, maybeErr.code, msg, {
         cause: err,
-        retryable: maybeErr.code === 'SQLITE_BUSY',
+        retryable: maybeErr.code === 'DB_BUSY',
       });
     }
 
